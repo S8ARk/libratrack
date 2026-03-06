@@ -2,6 +2,7 @@
 #include "DateUtils.h"
 #include <sstream>
 #include <iomanip>
+#include <algorithm> // Required for std::max
 
 Loan::Loan(const std::string& loan_id,
            const std::string& book_isbn,
@@ -11,21 +12,25 @@ Loan::Loan(const std::string& loan_id,
     , book_isbn_(book_isbn)
     , member_id_(member_id)
     , checkout_date_(checkout_date)
+    , returned_(false) // Initialize the flag to false
 {}
 
 std::string Loan::getDueDate() const {
     return DateUtils::addDays(checkout_date_, 7);
 }
 
-//            should clamp to 0 with std::max(0, days)
 int Loan::getDaysOverdue() const {
     std::string due = getDueDate();
     std::string ref = returned_ ? return_date_ : DateUtils::today();
-    return DateUtils::daysBetween(due, ref);
+    
+    // Fix: Clamp to 0 so we don't return negative days for early returns
+    int days = DateUtils::daysBetween(due, ref);
+    return std::max(0, days);
 }
 
 bool Loan::isReturned() const {
-    return !return_date_.empty();
+    // Fix: Use the boolean flag instead of checking the string
+    return returned_;
 }
 
 bool Loan::isOverdue() const {
@@ -39,7 +44,6 @@ void Loan::markReturned(const std::string& return_date) {
 }
 
 std::string Loan::toString() const {
-    // Parse checkout date "YYYY-MM-DD"
     int year  = std::stoi(checkout_date_.substr(0, 4));
     int month = std::stoi(checkout_date_.substr(5, 2));
     int day   = std::stoi(checkout_date_.substr(8, 2));
